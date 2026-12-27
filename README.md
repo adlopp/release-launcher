@@ -1,87 +1,104 @@
-# Ultra Yea Launcher
+# Release Launcher
 
 A small self-updating launcher for Windows, written in C# / .NET 8 (WinForms).
-It keeps a game folder up to date from a GitHub Releases feed and then starts
-the game.
+It keeps a program up to date from its GitHub Releases and then opens it.
 
-It is the updater used by the **Pokémon Ultra Yea** fan project, but the update
-logic is generic: point `launcher_config.json` at any public GitHub repository
-that publishes release `.zip` files (optionally with a `manifest.json`) and it
-works.
+The interface is in Spanish. It started as the updater of a non-profit fan game
+and was later made generic: point `launcher_config.json` at any public GitHub
+repository that publishes release `.zip` files.
 
 ## What it does
 
-On launch:
-
 1. Reads `version.txt` next to `Launcher.exe` (the installed version).
-2. Queries the repo's latest release
-   (`https://api.github.com/repos/OWNER/REPO/releases/latest`).
-3. If a `manifest.json` asset is present, uses it for the target version,
-   SHA-256, release notes and a list of files to delete. Otherwise it falls
-   back to the release tag and the first `.zip` asset.
-4. If the remote version is higher: shows the changelog and an **Update & Play**
-   button. Downloads the `.zip` with a progress bar, verifies the SHA-256,
-   extracts it and copies the files over the game folder.
-5. Writes the new `version.txt` and starts `Game.exe`.
+2. Asks GitHub for the latest release of the configured repository.
+3. If there is a newer version, shows the release notes and an update button.
+4. Downloads the update, verifies its SHA-256 (when a `manifest.json` provides
+   it), extracts it and copies only the files that differ.
+5. Writes the new `version.txt` and opens the program.
 
-Not touched by an update: `version.txt`, `launcher_config.json`, and save data
-(which the game keeps under `%AppData%\Roaming`, outside the game folder).
+If GitHub cannot be reached, the installed version can still be opened.
 
-If `Launcher.exe` itself changed, it is renamed to `Launcher.exe.old` (allowed
-on Windows even while running), the new build is put in place, and the `.old`
-file is removed on the next start.
+### Partial updates
 
-## Download
+A release can include a delta `.zip` with only the files that changed since a
+base version. It is used when the installed version is that base or newer. After
+applying it, the launcher checks the installation against `files.json`; if
+anything does not match, it falls back to the full package.
 
-Get `Launcher.exe` from the
-[Releases page](https://github.com/adlopp/ultrayea-launcher/releases).
+### Updating itself
 
-Windows release builds are code-signed for free by the
-**[SignPath Foundation](https://signpath.org)**'s open-source code-signing
-program. The signing runs in CI (see
-[`.github/workflows/build-sign.yml`](.github/workflows/build-sign.yml)), so every
-published `Launcher.exe` is built and signed straight from this repository.
+A new `Launcher.exe` is saved as `Launcher.exe.new` and swapped in the next time
+the launcher starts, because a running single-file executable cannot be replaced
+safely.
+
+### Files it never overwrites
+
+`version.txt`, `launcher_config.json` and `launcher.log`.
+
+## Configuration
+
+`launcher_config.json` sits next to `Launcher.exe` (`//` comments are allowed):
+
+| Key | Purpose |
+|---|---|
+| `repoOwner`, `repoName` | GitHub repository that publishes the releases. Required. |
+| `appName` | Name shown in the window title. |
+| `appExe` | Program to open. |
+| `assetPattern` | Which `.zip` to download when there is no `manifest.json`. |
+| `manifestAsset` | Name of the optional manifest. |
+| `includePrereleases` | Also consider pre-releases. |
+| `autoLaunchWhenUpToDate` | Open the program straight away if it is up to date. |
+| `allowSkipUpdate` | Allow opening the program without updating. |
+| `apiBaseUrl` | GitHub API address. Optional; for GitHub Enterprise or local testing. |
+
+If a `.zip` contains a single top-level folder, its contents are treated as the
+program's root.
+
+## Optional `manifest.json`
+
+Attach it to the release to enable hash checks, deletions and partial updates:
+
+```json
+{
+  "version": "1.1.0",
+  "mandatory": false,
+  "notes": "- What changed",
+  "package": { "asset": "MyApp-1.1.0.zip", "sha256": "...", "size": 123 },
+  "delete": ["old/file.txt"],
+  "delta": { "fromVersion": "1.0.0", "asset": "MyApp-1.1.0-delta.zip", "sha256": "...", "size": 12 },
+  "files": { "asset": "files.json", "sha256": "...", "size": 34 }
+}
+```
+
+`files.json` lists every file of the new version:
+
+```json
+{
+  "version": "1.1.0",
+  "files": { "data/a.txt": { "sha256": "...", "size": 10 } },
+  "deleted": ["data/old.txt"]
+}
+```
 
 ## Security
 
-- Runs as `asInvoker` — it never requests administrator rights
-  (see [`app.manifest`](app.manifest)). The game folder must live in a
-  user-writable location.
-- Only ever writes inside the game folder, a temp folder
-  (`%TEMP%\UltraYeaLauncher`) and its own executable. Path traversal in the
-  `manifest.json` `delete` list is rejected.
-- No registry access, no telemetry, no network access other than the GitHub
-  API and the release asset download.
+- Never asks for administrator rights (see [`app.manifest`](app.manifest)), so
+  the program must live in a folder the user can write to.
+- Paths in the deletion lists that point outside the program folder are ignored.
+- No telemetry and no registry access.
 
 ## Build
 
-Requires the .NET 8 SDK:
-
-```powershell
-winget install Microsoft.DotNet.SDK.8
-```
-
-Then:
+Requires the .NET 8 SDK (`winget install Microsoft.DotNet.SDK.8`):
 
 ```powershell
 .\build.ps1        # -> dist\Launcher.exe   (self-contained, single file, win-x64)
 ```
 
-## Files
-
-| File | Purpose |
-|---|---|
-| `UltraYeaLauncher.csproj` | Project. Publishes single-file, self-contained, win-x64. |
-| `app.manifest` | `asInvoker` (never admin) + PerMonitorV2 DPI. |
-| `Program.cs` | Entry point; cleans up `Launcher.exe.old`. |
-| `LauncherConfig.cs` | Loads `launcher_config.json` (allows `//` comments and trailing commas). |
-| `GitHubModels.cs` | GitHub API and `manifest.json` types. |
-| `GitHubClient.cs` | Calls the Releases API. |
-| `VersionUtil.cs` | Component-wise version comparison (`1.2.1.1` vs `1.2.2.0`). |
-| `Updater.cs` | Download, verify, extract, apply, self-update. |
-| `MainForm.cs` | UI. |
-| `launcher_config.json` | Template shipped next to the game. Set `repoOwner` / `repoName`. |
+[`build-sign.yml`](.github/workflows/build-sign.yml) is a template for signing
+builds with [SignPath](https://signpath.org). It needs your own SignPath details
+before it can run.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

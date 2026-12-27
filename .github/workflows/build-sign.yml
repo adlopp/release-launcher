@@ -36,7 +36,7 @@ jobs:
           dotnet-version: "8.0.x"
 
       - name: Publish (self-contained, single file)
-        run: dotnet publish UltraYeaLauncher.csproj -c Release -o dist
+        run: dotnet publish ReleaseLauncher.csproj -c Release -o dist
 
       - name: Subir artefacto sin firmar
         id: upload

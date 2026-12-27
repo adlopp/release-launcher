@@ -8,7 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace UltraYeaLauncher
+namespace ReleaseLauncher
 {
     internal sealed class GitHubClient : IDisposable
     {
@@ -17,7 +17,7 @@ namespace UltraYeaLauncher
         public GitHubClient()
         {
             _http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-            _http.DefaultRequestHeaders.UserAgent.ParseAdd("UltraYeaLauncher/1.0");
+            _http.DefaultRequestHeaders.UserAgent.ParseAdd("ReleaseLauncher/1.0");
             _http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         }
 
@@ -26,7 +26,7 @@ namespace UltraYeaLauncher
 
         public async Task<GhRelease> GetLatestReleaseAsync(LauncherConfig cfg, CancellationToken ct)
         {
-            string baseUrl = $"https://api.github.com/repos/{cfg.RepoOwner}/{cfg.RepoName}/releases";
+            string baseUrl = $"{cfg.ApiBaseUrl.TrimEnd('/')}/repos/{cfg.RepoOwner}/{cfg.RepoName}/releases";
 
             try
             {

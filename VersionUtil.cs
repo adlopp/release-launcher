@@ -1,6 +1,6 @@
 ﻿using System;
 
-namespace UltraYeaLauncher
+namespace ReleaseLauncher
 {
     internal static class VersionUtil
     {

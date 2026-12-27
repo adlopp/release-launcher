@@ -1,7 +1,7 @@
 ﻿using System;
 using System.IO;
 
-namespace UltraYeaLauncher
+namespace ReleaseLauncher
 {
     /// <summary>Registro mínimo en launcher.log junto al ejecutable. Nunca lanza excepciones.</summary>
     internal static class Log

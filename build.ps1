@@ -1,15 +1,15 @@
 #Requires -Version 5
 <#
   Compila el launcher a un ÚNICO Launcher.exe autocontenido.
-  El jugador NO necesita tener .NET instalado.
+  El usuario NO necesita tener .NET instalado.
 
   Requisito (solo en tu PC, una vez):
       winget install Microsoft.DotNet.SDK.8
 
   Uso:
-      .\Launcher\build.ps1
+      .\build.ps1
   Resultado:
-      .\Launcher\dist\Launcher.exe
+      .\dist\Launcher.exe
 #>
 param(
     [string] $Configuration = "Release"
@@ -28,7 +28,7 @@ try {
     $dist = Join-Path $here "dist"
     if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
 
-    dotnet publish "UltraYeaLauncher.csproj" -c $Configuration -o $dist
+    dotnet publish "ReleaseLauncher.csproj" -c $Configuration -o $dist
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish devolvió codigo $LASTEXITCODE" }
 
     # El publish de single-file deja solo Launcher.exe; por si acaso, quita restos.

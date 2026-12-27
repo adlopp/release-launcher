@@ -3,7 +3,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace UltraYeaLauncher
+namespace ReleaseLauncher
 {
     /// <summary>
     /// Se lee de <c>launcher_config.json</c>, situado junto a Launcher.exe.
@@ -13,7 +13,11 @@ namespace UltraYeaLauncher
     {
         [JsonPropertyName("repoOwner")] public string RepoOwner { get; set; } = "";
         [JsonPropertyName("repoName")] public string RepoName { get; set; } = "";
-        [JsonPropertyName("gameExe")] public string GameExe { get; set; } = "Game.exe";
+        /// <summary>Nombre que se muestra en el título de la ventana.</summary>
+        [JsonPropertyName("appName")] public string AppName { get; set; } = "";
+        /// <summary>API de GitHub. Se cambia para GitHub Enterprise o para probar en local.</summary>
+        [JsonPropertyName("apiBaseUrl")] public string ApiBaseUrl { get; set; } = "https://api.github.com";
+        [JsonPropertyName("appExe")] public string AppExe { get; set; } = "App.exe";
         [JsonPropertyName("assetPattern")] public string AssetPattern { get; set; } = "*.zip";
         [JsonPropertyName("manifestAsset")] public string ManifestAsset { get; set; } = "manifest.json";
         [JsonPropertyName("includePrereleases")] public bool IncludePrereleases { get; set; }

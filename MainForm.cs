@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-namespace UltraYeaLauncher
+namespace ReleaseLauncher
 {
     internal sealed class MainForm : Form
     {
@@ -22,10 +22,11 @@ namespace UltraYeaLauncher
 
         private LauncherConfig _cfg = new LauncherConfig();
         private UpdatePlan? _plan;
+        private bool _updateApplied;   // la actualización se aplicó y version.txt ya está escrito
 
         public MainForm()
         {
-            Text = "Pokémon Ultra Yea — Actualizador";
+            Text = "Actualizador";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -50,12 +51,12 @@ namespace UltraYeaLauncher
             _progressText.ForeColor = SystemColors.GrayText;
 
             _btnUpdate.SetBounds(16, 342, 200, 30);
-            _btnUpdate.Text = "Actualizar y jugar";
+            _btnUpdate.Text = "Actualizar y abrir";
             _btnUpdate.Enabled = false;
             _btnUpdate.Click += OnUpdateClick;
 
             _btnPlay.SetBounds(224, 342, 128, 30);
-            _btnPlay.Text = "Jugar";
+            _btnPlay.Text = "Abrir";
             _btnPlay.Enabled = false;
             _btnPlay.Click += (_, _) => LaunchAndExit();
 
@@ -69,7 +70,7 @@ namespace UltraYeaLauncher
             Shown += async (_, _) => await InitializeAsync().ConfigureAwait(true);
         }
 
-        private string GameExePath => Path.Combine(LauncherConfig.Dir, string.IsNullOrWhiteSpace(_cfg.GameExe) ? "Game.exe" : _cfg.GameExe);
+        private string AppExePath => Path.Combine(LauncherConfig.Dir, string.IsNullOrWhiteSpace(_cfg.AppExe) ? "App.exe" : _cfg.AppExe);
 
         // ------------------------------------------------------------- arranque
 
@@ -79,6 +80,7 @@ namespace UltraYeaLauncher
             try
             {
                 _cfg = LauncherConfig.Load();
+                if (!string.IsNullOrWhiteSpace(_cfg.AppName)) Text = _cfg.AppName + " — Actualizador";
                 string local = _cfg.ReadLocalVersion();
                 Log.Write($"Launcher iniciado. Versión local: {local}");
 
@@ -94,15 +96,15 @@ namespace UltraYeaLauncher
                     _notes.Text = FormatNotes(_plan.Notes);
                     _btnUpdate.Enabled = true;
                     _btnUpdate.Select();
-                    _btnPlay.Enabled = _cfg.AllowSkipUpdate && !_plan.Mandatory && File.Exists(GameExePath);
+                    _btnPlay.Enabled = _cfg.AllowSkipUpdate && !_plan.Mandatory && File.Exists(AppExePath);
                     if (_plan.Mandatory)
-                        _progressText.Text = "Esta actualización es obligatoria para seguir jugando.";
+                        _progressText.Text = "Esta actualización es obligatoria para seguir usando el programa.";
                 }
                 else
                 {
                     _status.Text = $"Tienes la última versión ({local}).";
                     _notes.Text = FormatNotes(_plan.Notes);
-                    _btnPlay.Enabled = File.Exists(GameExePath);
+                    _btnPlay.Enabled = File.Exists(AppExePath);
                     if (_cfg.AutoLaunchWhenUpToDate && _btnPlay.Enabled)
                         LaunchAndExit();
                 }
@@ -115,10 +117,10 @@ namespace UltraYeaLauncher
             {
                 Log.Exception("comprobación de actualizaciones", ex);
                 _status.Text = "No se pudo comprobar si hay actualizaciones.";
-                _notes.Text = "Puedes jugar sin conexión con la versión instalada." +
+                _notes.Text = "Puedes usar sin conexión la versión instalada." +
                               Environment.NewLine + Environment.NewLine +
                               "Detalle técnico:" + Environment.NewLine + ex.Message;
-                _btnPlay.Enabled = File.Exists(GameExePath);
+                _btnPlay.Enabled = File.Exists(AppExePath);
                 _btnUpdate.Text = "Reintentar";
                 _btnUpdate.Enabled = true;
             }
@@ -130,7 +132,7 @@ namespace UltraYeaLauncher
             _notes.Text = "";
             _progressText.Text = "";
             _bar.Visible = false;
-            _btnUpdate.Text = "Actualizar y jugar";
+            _btnUpdate.Text = "Actualizar y abrir";
             _btnUpdate.Enabled = false;
             _btnPlay.Enabled = false;
         }
@@ -151,6 +153,7 @@ namespace UltraYeaLauncher
             _btnQuit.Enabled = false;
             _bar.Visible = true;
             _bar.Style = ProgressBarStyle.Marquee;
+            _updateApplied = false;
 
             var progress = new Progress<Updater.Progress>(p =>
             {
@@ -173,17 +176,35 @@ namespace UltraYeaLauncher
             {
                 using var gh = new GitHubClient();
                 var updater = new Updater(gh.Raw, LauncherConfig.Dir);
-                updater.EnsureGameDirWritable();
-                await updater.RunAsync(_plan, progress, _cts.Token).ConfigureAwait(true);
+                updater.EnsureAppDirWritable();
+                await updater.RunAsync(_plan, _cfg.ReadLocalVersion(), progress, _cts.Token).ConfigureAwait(true);
 
                 _cfg.WriteLocalVersion(_plan.Version);
+                _updateApplied = true;
                 Log.Write($"Actualización a {_plan.Version} completada.");
-                _progressText.Text = "Actualización completada. Iniciando el juego…";
+                _progressText.Text = "Actualización completada. Abriendo el programa…";
                 LaunchAndExit();
             }
             catch (OperationCanceledException)
             {
                 Close();
+            }
+            catch (Exception ex) when (_updateApplied)
+            {
+                // La actualización SÍ se aplicó (version.txt ya está en la versión
+                // nueva); lo que falló fue abrir el programa después. No es un fallo
+                // de actualización.
+                Log.Exception("abrir el programa tras actualizar", ex);
+                _bar.Visible = false;
+                _status.Text = $"Actualización a {_plan.Version} aplicada correctamente.";
+                _notes.Text = "El programa ya está actualizado." + Environment.NewLine + Environment.NewLine +
+                              "No he podido abrirlo automáticamente. Cierra esta ventana y vuelve a " +
+                              "abrir el launcher." + Environment.NewLine + Environment.NewLine +
+                              "Detalle técnico: " + ex.Message;
+                _btnUpdate.Enabled = false;
+                _btnQuit.Enabled = true;
+                _btnPlay.Enabled = File.Exists(AppExePath);
+                _btnPlay.Select();
             }
             catch (Exception ex)
             {
@@ -191,11 +212,11 @@ namespace UltraYeaLauncher
                 _bar.Visible = false;
                 _status.Text = "La actualización ha fallado.";
                 _notes.Text = ex.Message + Environment.NewLine + Environment.NewLine +
-                              "Puedes reintentar o jugar con la versión actual.";
+                              "Puedes reintentar o abrir la versión actual.";
                 _btnUpdate.Text = "Reintentar";
                 _btnUpdate.Enabled = true;
                 _btnQuit.Enabled = true;
-                _btnPlay.Enabled = _cfg.AllowSkipUpdate && !_plan.Mandatory && File.Exists(GameExePath);
+                _btnPlay.Enabled = _cfg.AllowSkipUpdate && !_plan.Mandatory && File.Exists(AppExePath);
             }
         }
 
@@ -205,7 +226,7 @@ namespace UltraYeaLauncher
         {
             try
             {
-                string exe = GameExePath;
+                string exe = AppExePath;
                 if (!File.Exists(exe))
                 {
                     _status.Text = $"No encuentro {Path.GetFileName(exe)} junto al launcher.";
@@ -218,12 +239,12 @@ namespace UltraYeaLauncher
                     UseShellExecute = true,
                     WorkingDirectory = LauncherConfig.Dir,
                 });
-                Log.Write("Juego lanzado; el launcher se cierra.");
+                Log.Write("Programa abierto; el launcher se cierra.");
             }
             catch (Exception ex)
             {
-                Log.Exception("lanzar el juego", ex);
-                _status.Text = "No se pudo iniciar el juego: " + ex.Message;
+                Log.Exception("abrir el programa", ex);
+                _status.Text = "No se pudo abrir el programa: " + ex.Message;
                 _btnQuit.Enabled = true;
                 return;
             }

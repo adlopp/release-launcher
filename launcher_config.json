@@ -1,27 +1,30 @@
 {
     // ----------------------------------------------------------------------
     //  Rellena estos dos con TU repositorio de GitHub (donde publicas las
-    //  Releases del juego). Es lo único obligatorio.
+    //  Releases del programa). Es lo único obligatorio.
     // ----------------------------------------------------------------------
-    "repoOwner": "adlopp",
-    "repoName": "Pok-mon",
+    "repoOwner": "tu-usuario",
+    "repoName": "tu-repositorio",
 
-    // Ejecutable del juego que se abre tras comprobar/aplicar la actualización.
-    "gameExe": "Game.exe",
+    // Nombre que se ve en el título de la ventana.
+    "appName": "Mi programa",
+
+    // Ejecutable del programa que se abre tras comprobar/aplicar la actualización.
+    "appExe": "App.exe",
 
     // Nombre del .zip en la Release (solo se usa si no hay manifest.json).
-    "assetPattern": "UltraYea-*.zip",
+    "assetPattern": "MiPrograma-*.zip",
 
     // Asset opcional con metadatos (versión, sha256, notas, borrados).
-    // Lo genera tools/build_release.ps1. Déjalo así.
+    // El formato está explicado en el README.
     "manifestAsset": "manifest.json",
 
     // true = tener en cuenta también las Releases marcadas como "pre-release".
     "includePrereleases": false,
 
-    // true = si ya estás al día, abrir el juego automáticamente sin tocar nada.
+    // true = si ya estás al día, abrir el programa automáticamente sin tocar nada.
     "autoLaunchWhenUpToDate": true,
 
-    // true = permitir "Jugar" sin actualizar (salvo que la actualización sea obligatoria).
+    // true = permitir "Abrir" sin actualizar (salvo que la actualización sea obligatoria).
     "allowSkipUpdate": true
 }
